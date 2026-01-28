@@ -1,0 +1,1251 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sovereign Cognitive Platform - Cryptographically Verified</title>
+<script src="https://cdn.jsdelivr.net/npm/tweetnacl@1.0.3/nacl-fast.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tweetnacl-util@0.15.1/nacl-util.min.js"></script>
+<script src="https://unpkg.com/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+    color: #e0e0e0;
+    min-height: 100vh;
+}
+.app-container { display: grid; grid-template-rows: 60px 1fr; height: 100vh; }
+header {
+    background: rgba(26, 26, 46, 0.95);
+    border-bottom: 1px solid #2a2a3e;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 20px;
+}
+.logo {
+    font-size: 1.3rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.nav-tabs { display: flex; gap: 5px; flex: 1; }
+.nav-tab {
+    padding: 8px 16px;
+    background: transparent;
+    border: none;
+    color: #aaa;
+    cursor: pointer;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+}
+.nav-tab:hover { background: rgba(102, 126, 234, 0.1); color: #e0e0e0; }
+.nav-tab.active { background: rgba(102, 126, 234, 0.2); color: #667eea; }
+.header-actions { display: flex; gap: 10px; align-items: center; }
+.btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); }
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.btn-secondary:hover { background: rgba(255, 255, 255, 0.15); }
+.main-content { overflow: hidden; }
+.view { display: none; height: 100%; overflow: auto; }
+.view.active { display: block; }
+.pcl-layout {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 20px;
+    height: 100%;
+    padding: 20px;
+}
+.pcl-panel {
+    background: rgba(26, 26, 46, 0.6);
+    border: 1px solid #2a2a3e;
+    border-radius: 12px;
+    padding: 20px;
+    overflow-y: auto;
+}
+.section { margin-bottom: 25px; }
+.section-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #667eea;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+input, textarea, select {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid #2a2a3e;
+    border-radius: 8px;
+    padding: 10px;
+    color: #e0e0e0;
+    font-size: 0.9rem;
+    margin-top: 8px;
+    font-family: inherit;
+}
+input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+textarea { resize: vertical; min-height: 80px; }
+label {
+    display: block;
+    font-size: 0.85rem;
+    color: #aaa;
+    margin-top: 12px;
+    margin-bottom: 4px;
+}
+#cy {
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    min-height: 500px;
+}
+.pulse-type {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+.pulse-type.FRAME { background: #3b82f6; color: white; }
+.pulse-type.CONTEXT { background: #10b981; color: white; }
+.pulse-type.ASSUMPTION { background: #f59e0b; color: white; }
+.pulse-type.INFERENCE { background: #8b5cf6; color: white; }
+.pulse-type.CHECK { background: #06b6d4; color: white; }
+.pulse-type.CONFLICT { background: #ef4444; color: white; }
+.pulse-type.DECISION { background: #ec4899; color: white; }
+.pulse-type.FINAL { background: #14b8a6; color: white; }
+.trace-list { max-height: 200px; overflow-y: auto; }
+.trace-item {
+    background: rgba(42, 42, 62, 0.4);
+    border: 1px solid #3a3a5e;
+    border-radius: 6px;
+    padding: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.trace-item:hover { border-color: #667eea; background: rgba(102, 126, 234, 0.1); }
+.trace-item.active { border-color: #667eea; background: rgba(102, 126, 234, 0.2); }
+.dep-picker {
+    max-height: 150px;
+    overflow-y: auto;
+    border: 1px solid #2a2a3e;
+    border-radius: 6px;
+    padding: 8px;
+    margin-top: 8px;
+}
+.dep-option {
+    padding: 6px;
+    margin: 4px 0;
+    background: rgba(42, 42, 62, 0.4);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+}
+.dep-option:hover { background: rgba(102, 126, 234, 0.2); }
+.dep-option input[type="checkbox"] { width: auto; margin-right: 8px; }
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(5px);
+}
+.modal.active { display: flex; align-items: center; justify-content: center; }
+.modal-content {
+    background: linear-gradient(135deg, #1a1a2e 0%, #2a2a3e 100%);
+    padding: 30px;
+    border: 1px solid #667eea;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+.modal h2 { color: #667eea; margin-bottom: 20px; }
+.close {
+    color: #aaa;
+    float: right;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    line-height: 1;
+}
+.close:hover { color: #fff; }
+.toast-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+}
+.toast {
+    background: rgba(26, 26, 46, 0.95);
+    border: 1px solid #2a2a3e;
+    border-radius: 8px;
+    padding: 12px 20px;
+    margin-bottom: 10px;
+    min-width: 250px;
+    opacity: 1;
+    transition: opacity 0.3s;
+}
+.toast.success { border-color: #10b981; color: #10b981; }
+.toast.error { border-color: #ef4444; color: #ef4444; }
+.toast.warning { border-color: #f59e0b; color: #f59e0b; }
+.toast.info { border-color: #3b82f6; color: #3b82f6; }
+.hidden { display: none; }
+.verified-badge {
+    display: inline-block;
+    background: #10b981;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    margin-left: 8px;
+}
+.invalid-badge {
+    display: inline-block;
+    background: #ef4444;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    margin-left: 8px;
+}
+.pulse-signature {
+    font-family: 'Courier New', monospace;
+    font-size: 0.7rem;
+    color: #666;
+    margin-top: 5px;
+    word-break: break-all;
+}
+.verification-status {
+    padding: 10px;
+    border-radius: 6px;
+    margin-top: 10px;
+    font-size: 0.85rem;
+}
+.verification-status.valid {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: #10b981;
+}
+.verification-status.invalid {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #ef4444;
+}
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
+::-webkit-scrollbar-thumb { background: rgba(102, 126, 234, 0.5); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(102, 126, 234, 0.7); }
+</style>
+</head>
+<body>
+<div class="app-container">
+    <header>
+        <div class="logo">🔒 Sovereign Cognitive Platform</div>
+        <nav class="nav-tabs">
+            <button class="nav-tab active" data-view="pcl">Cryptographic Reasoning</button>
+        </nav>
+        <div class="header-actions">
+            <button class="btn btn-secondary" id="identity-btn">
+                <span id="did-short">Create Identity</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div id="pcl-view" class="view active">
+            <div class="pcl-layout">
+                <div class="pcl-panel">
+                    <div class="section">
+                        <div class="section-title">🔐 Cryptographic Identity</div>
+                        <div style="background:rgba(102,126,234,0.1);border:1px solid rgba(102,126,234,0.3);border-radius:8px;padding:12px;font-size:0.85rem;">
+                            <strong style="color:#667eea;">DID:</strong> <span id="identity-did">Not created</span><br>
+                            <strong style="color:#667eea;">Public Key:</strong> <span id="identity-pubkey" style="font-family:monospace;font-size:0.7rem;word-break:break-all;">-</span>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">📋 Reasoning Traces</div>
+                        <button class="btn" onclick="PCL.createNewTrace()">New Trace</button>
+                        <div id="traceList" class="trace-list"></div>
+                    </div>
+
+                    <div class="section" id="addPulseSection">
+                        <div class="section-title">➕ Add Signed Pulse</div>
+                        <label>Pulse Type</label>
+                        <select id="pulseType" onchange="PCL.updateDependencyPicker()">
+                            <option value="FRAME">FRAME - Define Question</option>
+                            <option value="CONTEXT">CONTEXT - Add Facts</option>
+                            <option value="ASSUMPTION">ASSUMPTION - Declare Unknown</option>
+                            <option value="INFERENCE">INFERENCE - Logical Derivation</option>
+                            <option value="CHECK">CHECK - Validation</option>
+                            <option value="CONFLICT">CONFLICT - Contradiction</option>
+                            <option value="DECISION">DECISION - Make Choice</option>
+                            <option value="FINAL">FINAL - Conclusion</option>
+                        </select>
+                        <label>Content</label>
+                        <textarea id="pulseContent" placeholder="Enter reasoning content..."></textarea>
+                        <label>Dependencies (cryptographically verified)</label>
+                        <input type="text" id="depSearch" placeholder="Filter..." onkeyup="PCL.filterDependencies()" style="margin-bottom:5px;">
+                        <div id="dependencyPicker" class="dep-picker"></div>
+                        <button class="btn" onclick="PCL.addPulse()" style="margin-top:10px;">Sign & Add Pulse</button>
+                        <div id="pulseMessage"></div>
+                        <div id="pulseVerification"></div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">📤 Export/Import</div>
+                        <button class="btn btn-secondary" onclick="PCL.exportJSON()">Export Verified Trace</button>
+                        <button class="btn btn-secondary" onclick="PCL.importJSON()">Import & Verify</button>
+                        <input type="file" id="fileInput" class="hidden" accept=".json">
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">🔍 Verification Stats</div>
+                        <div style="background:rgba(0,0,0,0.2);border-radius:6px;padding:10px;font-size:0.8rem;">
+                            <div>Total Traces: <strong id="stat-traces">0</strong></div>
+                            <div>Total Pulses: <strong id="stat-pulses">0</strong></div>
+                            <div>Verified: <strong id="stat-verified" style="color:#10b981;">0</strong></div>
+                            <div>Invalid: <strong id="stat-invalid" style="color:#ef4444;">0</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pcl-panel">
+                    <div class="section-title">🔗 Cryptographically Verified Reasoning Graph</div>
+                    <div style="margin-bottom:10px;font-size:0.75rem;color:#666;">
+                        Only cryptographically valid pulses are shown. Invalid signatures are rejected.
+                    </div>
+                    <div id="cy"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div id="identity-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="document.getElementById('identity-modal').classList.remove('active')">&times;</span>
+        <h2>🔐 Cryptographic Identity</h2>
+        <div id="identity-create">
+            <p style="color:#aaa;font-size:0.85rem;margin-bottom:15px;">
+                Generate an Ed25519 keypair. Your private key never leaves this browser.
+                All reasoning pulses will be cryptographically signed.
+            </p>
+            <input type="text" id="identity-name" placeholder="Display Name (optional)">
+            <button class="btn" id="generate-did-btn">Generate Ed25519 Identity</button>
+        </div>
+        <div id="identity-info" class="hidden">
+            <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:6px;padding:12px;margin-bottom:15px;">
+                <strong style="color:#10b981;">✓ Cryptographically Verified Identity</strong>
+            </div>
+            <label>DID</label>
+            <p id="full-did" style="word-break:break-all;font-size:0.8rem;color:#667eea;font-family:monospace;"></p>
+            <label>Public Key (Ed25519)</label>
+            <p id="public-key" style="word-break:break-all;font-size:0.7rem;color:#aaa;font-family:monospace;"></p>
+            <label>Private Key (Ed25519)</label>
+            <p id="private-key" style="word-break:break-all;font-size:0.7rem;color:#ef4444;font-family:monospace;"></p>
+            <p style="font-size:0.75rem;color:#666;margin-top:10px;">
+                ⚠️ Store your private key securely. It is required to sign pulses.
+            </p>
+            <button class="btn btn-secondary" id="export-identity-btn" style="margin-top:15px;">Export Keys</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+(function() {
+'use strict';
+
+const DOMAIN_SEPARATOR = 'SOVEREIGN-COGNITIVE-PLATFORM:PULSE:v1';
+const STORAGE_PREFIX = 'scp_crypto_';
+
+const State = {
+    identity: null,
+    traces: {},
+    currentTraceId: null,
+    cy: null,
+    stats: { traces: 0, pulses: 0, verified: 0, invalid: 0 }
+};
+
+const PULSE_TYPES = ['FRAME', 'CONTEXT', 'ASSUMPTION', 'INFERENCE', 'CHECK', 'CONFLICT', 'DECISION', 'FINAL'];
+
+const Crypto = {
+    generateKeyPair() {
+        return nacl.sign.keyPair();
+    },
+    
+    exportKey(key) {
+        return nacl.util.encodeBase64(key);
+    },
+    
+    importKey(base64) {
+        return nacl.util.decodeBase64(base64);
+    },
+    
+    canonicalize(pulse) {
+        const canonical = {
+            domain: DOMAIN_SEPARATOR,
+            id: pulse.id,
+            traceId: pulse.traceId,
+            type: pulse.type,
+            author: pulse.author,
+            timestamp: pulse.timestamp,
+            dependsOn: [...pulse.dependsOn].sort(),
+            payload: pulse.payload
+        };
+        return JSON.stringify(canonical, Object.keys(canonical).sort());
+    },
+    
+    hash(data) {
+        const bytes = nacl.util.decodeUTF8(data);
+        return nacl.util.encodeBase64(nacl.hash(bytes));
+    },
+    
+    sign(privateKey, data) {
+        const message = nacl.util.decodeUTF8(data);
+        const signature = nacl.sign.detached(message, privateKey);
+        return nacl.util.encodeBase64(signature);
+    },
+    
+    verify(publicKey, data, signature) {
+        try {
+            const message = nacl.util.decodeUTF8(data);
+            const sig = nacl.util.decodeBase64(signature);
+            const pubKey = nacl.util.decodeBase64(publicKey);
+            return nacl.sign.detached.verify(message, sig, pubKey);
+        } catch (e) {
+            console.error('Verification error:', e);
+            return false;
+        }
+    },
+    
+    generateDID(publicKey) {
+        const hash = this.hash(publicKey).substring(0, 32);
+        return `did:scp:${hash}`;
+    },
+    
+    generateUUID() {
+        return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
+            (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
+        );
+    }
+};
+
+const Identity = {
+    create(displayName = 'Anonymous') {
+        const keyPair = Crypto.generateKeyPair();
+        const publicKey = Crypto.exportKey(keyPair.publicKey);
+        const privateKey = Crypto.exportKey(keyPair.secretKey);
+        const did = Crypto.generateDID(publicKey);
+        
+        State.identity = {
+            did,
+            displayName,
+            publicKey,
+            privateKey,
+            createdAt: Date.now()
+        };
+        
+        this.save();
+        UI.updateIdentityDisplay();
+        UI.toast('Cryptographic identity created', 'success');
+        return State.identity;
+    },
+    
+    save() {
+        if (State.identity) {
+            localStorage.setItem(STORAGE_PREFIX + 'identity', JSON.stringify(State.identity));
+        }
+    },
+    
+    load() {
+        const saved = localStorage.getItem(STORAGE_PREFIX + 'identity');
+        if (saved) {
+            State.identity = JSON.parse(saved);
+            UI.updateIdentityDisplay();
+            return true;
+        }
+        return false;
+    },
+    
+    export() {
+        if (!State.identity) return;
+        const data = JSON.stringify(State.identity, null, 2);
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `identity-${State.identity.did.slice(-16)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        UI.toast('Identity exported', 'success');
+    },
+    
+    getPrivateKey() {
+        if (!State.identity) return null;
+        return Crypto.importKey(State.identity.privateKey);
+    },
+    
+    getPublicKey() {
+        if (!State.identity) return null;
+        return State.identity.publicKey;
+    }
+};
+
+const PCL = {
+    init() {
+        this.loadTraces();
+        this.initCytoscape();
+        this.updateStats();
+    },
+    
+    loadTraces() {
+        const saved = localStorage.getItem(STORAGE_PREFIX + 'traces');
+        if (saved) {
+            try {
+                const loaded = JSON.parse(saved);
+                State.traces = {};
+                
+                for (const [traceId, trace] of Object.entries(loaded)) {
+                    const verified = this.verifyTrace(trace);
+                    if (verified.valid) {
+                        State.traces[traceId] = trace;
+                        State.traces[traceId].pulses = verified.validPulses;
+                    } else {
+                        console.warn(`Trace ${traceId} rejected: ${verified.invalidCount} invalid pulses`);
+                        UI.toast(`Trace ${traceId.slice(0,8)} had ${verified.invalidCount} invalid pulses - removed`, 'warning');
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load traces:', e);
+                State.traces = {};
+            }
+        }
+        this.renderTraceList();
+        this.updateStats();
+    },
+    
+    verifyTrace(trace) {
+        if (!trace || !Array.isArray(trace.pulses)) {
+            return { valid: false, validPulses: [], invalidCount: 0 };
+        }
+        
+        const validPulses = [];
+        const validPulseIds = new Set();
+        let invalidCount = 0;
+        
+        for (const pulse of trace.pulses) {
+            if (!pulse.signature || !pulse.author || !pulse.canonicalHash) {
+                invalidCount++;
+                console.warn('Pulse missing required fields:', pulse.id);
+                continue;
+            }
+            
+            for (const depId of pulse.dependsOn) {
+                if (!validPulseIds.has(depId)) {
+                    invalidCount++;
+                    console.warn('Pulse has invalid dependency:', pulse.id, 'depends on', depId);
+                    continue;
+                }
+            }
+            
+            const canonical = Crypto.canonicalize(pulse);
+            const hash = Crypto.hash(canonical);
+            
+            if (hash !== pulse.canonicalHash) {
+                invalidCount++;
+                console.warn('Pulse hash mismatch:', pulse.id);
+                continue;
+            }
+            
+            const verified = Crypto.verify(pulse.author, canonical, pulse.signature);
+            
+            if (!verified) {
+                invalidCount++;
+                console.warn('Pulse signature invalid:', pulse.id);
+                continue;
+            }
+            
+            validPulses.push(pulse);
+            validPulseIds.add(pulse.id);
+        }
+        
+        return {
+            valid: invalidCount === 0,
+            validPulses,
+            invalidCount
+        };
+    },
+    
+    saveTraces() {
+        localStorage.setItem(STORAGE_PREFIX + 'traces', JSON.stringify(State.traces));
+    },
+    
+    createNewTrace() {
+        if (!State.identity) {
+            UI.toast('Create an identity first', 'error');
+            document.getElementById('identity-modal').classList.add('active');
+            return;
+        }
+        
+        const intent = prompt('What is the reasoning question or goal?');
+        if (!intent) return;
+        
+        const traceId = Crypto.generateUUID();
+        State.traces[traceId] = {
+            version: 'SCP-CRYPTO:v1',
+            traceId,
+            intent,
+            createdBy: State.identity.publicKey,
+            createdAt: Date.now(),
+            pulses: [],
+            locked: false
+        };
+        
+        State.currentTraceId = traceId;
+        this.saveTraces();
+        this.renderTraceList();
+        this.renderGraph();
+        this.updateDependencyPicker();
+        this.updateStats();
+        UI.toast('New trace created', 'success');
+    },
+    
+    renderTraceList() {
+        const container = document.getElementById('traceList');
+        container.innerHTML = '';
+        
+        Object.values(State.traces).forEach(trace => {
+            const div = document.createElement('div');
+            div.className = 'trace-item' + (trace.traceId === State.currentTraceId ? ' active' : '');
+            const lockIcon = trace.locked ? ' 🔒' : '';
+            div.innerHTML = `
+                <strong>${trace.intent}${lockIcon}</strong><br>
+                <small>${trace.pulses.length} verified pulses</small>
+            `;
+            div.onclick = () => {
+                State.currentTraceId = trace.traceId;
+                this.renderTraceList();
+                this.renderGraph();
+                this.updateDependencyPicker();
+            };
+            container.appendChild(div);
+        });
+    },
+    
+    updateDependencyPicker() {
+        const picker = document.getElementById('dependencyPicker');
+        picker.innerHTML = '';
+        
+        if (!State.currentTraceId || !State.traces[State.currentTraceId]) {
+            picker.innerHTML = '<div style="color:#666;font-size:0.8rem;">Create a trace first</div>';
+            return;
+        }
+        
+        const trace = State.traces[State.currentTraceId];
+        if (trace.pulses.length === 0) {
+            picker.innerHTML = '<div style="color:#666;font-size:0.8rem;">No pulses yet</div>';
+            return;
+        }
+        
+        const searchTerm = document.getElementById('depSearch').value.toLowerCase();
+        
+        trace.pulses.forEach(pulse => {
+            if (searchTerm && !pulse.payload.content.toLowerCase().includes(searchTerm)) return;
+            
+            const label = document.createElement('label');
+            label.className = 'dep-option';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = pulse.id;
+            
+            label.innerHTML = `
+                <span class="pulse-type ${pulse.type}">${pulse.type}</span>
+                ${pulse.payload.content.substring(0, 30)}...
+                <span class="verified-badge">✓</span>
+            `;
+            label.prepend(checkbox);
+            picker.appendChild(label);
+        });
+    },
+    
+    filterDependencies() {
+        this.updateDependencyPicker();
+    },
+    
+    getSelectedDependencies() {
+        return Array.from(document.querySelectorAll('#dependencyPicker input[type="checkbox"]:checked'))
+            .map(cb => cb.value);
+    },
+    
+    addPulse() {
+        if (!State.identity) {
+            UI.toast('Create an identity first', 'error');
+            document.getElementById('identity-modal').classList.add('active');
+            return;
+        }
+        
+        if (!State.currentTraceId) {
+            UI.toast('Create a trace first', 'error');
+            return;
+        }
+        
+        const trace = State.traces[State.currentTraceId];
+        
+        if (trace.locked) {
+            UI.toast('Trace is locked (FINAL pulse exists)', 'error');
+            return;
+        }
+        
+        const type = document.getElementById('pulseType').value;
+        const content = document.getElementById('pulseContent').value.trim();
+        
+        if (!content) {
+            UI.toast('Content required', 'error');
+            return;
+        }
+        
+        if (!PULSE_TYPES.includes(type)) {
+            UI.toast('Invalid pulse type', 'error');
+            return;
+        }
+        
+        const dependsOn = this.getSelectedDependencies();
+        
+        const validation = this.validatePulse(type, dependsOn);
+        if (!validation.valid) {
+            UI.toast(validation.error, 'error');
+            return;
+        }
+        
+        const pulse = {
+            id: Crypto.generateUUID(),
+            traceId: State.currentTraceId,
+            type,
+            author: State.identity.publicKey,
+            timestamp: Date.now(),
+            payload: { content },
+            dependsOn
+        };
+        
+        const canonical = Crypto.canonicalize(pulse);
+        pulse.canonicalHash = Crypto.hash(canonical);
+        
+        const privateKey = Identity.getPrivateKey();
+        if (!privateKey) {
+            UI.toast('Private key not available', 'error');
+            return;
+        }
+        
+        pulse.signature = Crypto.sign(privateKey, canonical);
+        
+        const verified = Crypto.verify(pulse.author, canonical, pulse.signature);
+        if (!verified) {
+            UI.toast('Signature verification failed! Pulse rejected.', 'error');
+            return;
+        }
+        
+        trace.pulses.push(pulse);
+        
+        if (type === 'FINAL') {
+            trace.locked = true;
+        }
+        
+        this.saveTraces();
+        
+        document.getElementById('pulseContent').value = '';
+        document.getElementById('depSearch').value = '';
+        document.querySelectorAll('#dependencyPicker input[type="checkbox"]').forEach(cb => cb.checked = false);
+        
+        this.renderGraph();
+        this.updateDependencyPicker();
+        this.updateStats();
+        
+        const verificationEl = document.getElementById('pulseVerification');
+        verificationEl.innerHTML = `
+            <div class="verification-status valid">
+                ✓ Pulse cryptographically signed and verified<br>
+                <span class="pulse-signature">Signature: ${pulse.signature.substring(0, 32)}...</span><br>
+                <span class="pulse-signature">Hash: ${pulse.canonicalHash.substring(0, 32)}...</span>
+            </div>
+        `;
+        setTimeout(() => { verificationEl.innerHTML = ''; }, 5000);
+        
+        UI.toast('Pulse signed and verified ✓', 'success');
+    },
+    
+    validatePulse(type, dependsOn) {
+        const trace = State.traces[State.currentTraceId];
+        const pulseIds = trace.pulses.map(p => p.id);
+        
+        if (trace.pulses.length === 0 && type !== 'FRAME') {
+            return { valid: false, error: 'First pulse must be FRAME' };
+        }
+        
+        if (trace.pulses.length > 0 && type === 'FRAME') {
+            return { valid: false, error: 'FRAME only allowed as first pulse' };
+        }
+        
+        for (const depId of dependsOn) {
+            if (!pulseIds.includes(depId)) {
+                return { valid: false, error: `Dependency ${depId.slice(0,8)} not found` };
+            }
+        }
+        
+        if (this.hasCycle(dependsOn)) {
+            return { valid: false, error: 'Cycle detected - DAG violation' };
+        }
+        
+        if (type === 'INFERENCE') {
+            const hasContextOrAssumption = dependsOn.some(depId => {
+                const dep = trace.pulses.find(p => p.id === depId);
+                return dep && (dep.type === 'CONTEXT' || dep.type === 'ASSUMPTION');
+            });
+            if (!hasContextOrAssumption) {
+                return { valid: false, error: 'INFERENCE must depend on CONTEXT or ASSUMPTION' };
+            }
+        }
+        
+        if (type === 'DECISION') {
+            const hasInference = dependsOn.some(depId => {
+                const dep = trace.pulses.find(p => p.id === depId);
+                return dep && dep.type === 'INFERENCE';
+            });
+            if (!hasInference) {
+                return { valid: false, error: 'DECISION must depend on INFERENCE' };
+            }
+        }
+        
+        if (type === 'FINAL') {
+            const hasDecision = dependsOn.some(depId => {
+                const dep = trace.pulses.find(p => p.id === depId);
+                return dep && dep.type === 'DECISION';
+            });
+            const hasCheckOrAssumption = dependsOn.some(depId => {
+                const dep = trace.pulses.find(p => p.id === depId);
+                return dep && (dep.type === 'CHECK' || dep.type === 'ASSUMPTION');
+            });
+            if (!hasDecision) {
+                return { valid: false, error: 'FINAL must depend on DECISION' };
+            }
+            if (!hasCheckOrAssumption) {
+                return { valid: false, error: 'FINAL must depend on CHECK or ASSUMPTION' };
+            }
+            if (trace.pulses.some(p => p.type === 'FINAL')) {
+                return { valid: false, error: 'FINAL already exists' };
+            }
+        }
+        
+        return { valid: true };
+    },
+    
+    hasCycle(newDependencies) {
+        const trace = State.traces[State.currentTraceId];
+        const graph = {};
+        
+        trace.pulses.forEach(p => {
+            graph[p.id] = p.dependsOn;
+        });
+        
+        const newId = 'temp-new';
+        graph[newId] = newDependencies;
+        
+        const visited = new Set();
+        const recStack = new Set();
+        
+        const dfs = (nodeId) => {
+            if (recStack.has(nodeId)) return true;
+            if (visited.has(nodeId)) return false;
+            
+            visited.add(nodeId);
+            recStack.add(nodeId);
+            
+            const neighbors = graph[nodeId] || [];
+            for (const neighbor of neighbors) {
+                if (dfs(neighbor)) return true;
+            }
+            
+            recStack.delete(nodeId);
+            return false;
+        };
+        
+        return dfs(newId);
+    },
+    
+    exportJSON() {
+        if (!State.currentTraceId) {
+            UI.toast('No trace selected', 'error');
+            return;
+        }
+        
+        const trace = State.traces[State.currentTraceId];
+        
+        const verification = this.verifyTrace(trace);
+        if (!verification.valid) {
+            UI.toast(`Cannot export: ${verification.invalidCount} invalid pulses`, 'error');
+            return;
+        }
+        
+        const exportData = {
+            version: 'SCP-CRYPTO:v1',
+            exported: new Date().toISOString(),
+            trace: trace,
+            verification: {
+                totalPulses: trace.pulses.length,
+                allVerified: verification.valid,
+                invalidCount: verification.invalidCount
+            }
+        };
+        
+        const json = JSON.stringify(exportData, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `trace-verified-${trace.traceId.slice(0,8)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        
+        UI.toast('Verified trace exported', 'success');
+    },
+    
+    importJSON() {
+        document.getElementById('fileInput').click();
+    },
+    
+    handleImport(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = JSON.parse(e.target.result);
+                
+                if (!data.trace || !Array.isArray(data.trace.pulses)) {
+                    UI.toast('Invalid trace format', 'error');
+                    return;
+                }
+                
+                const verification = this.verifyTrace(data.trace);
+                
+                if (!verification.valid) {
+                    UI.toast(`Import rejected: ${verification.invalidCount} invalid pulses`, 'error');
+                    return;
+                }
+                
+                const trace = data.trace;
+                trace.pulses = verification.validPulses;
+                
+                State.traces[trace.traceId] = trace;
+                State.currentTraceId = trace.traceId;
+                
+                this.saveTraces();
+                this.renderTraceList();
+                this.renderGraph();
+                this.updateDependencyPicker();
+                this.updateStats();
+                
+                UI.toast(`Trace imported and verified: ${trace.pulses.length} valid pulses`, 'success');
+                
+            } catch (err) {
+                UI.toast('Import failed: ' + err.message, 'error');
+            }
+        };
+        reader.readAsText(file);
+    },
+    
+    updateStats() {
+        let totalPulses = 0;
+        let verified = 0;
+        let invalid = 0;
+        
+        for (const trace of Object.values(State.traces)) {
+            totalPulses += trace.pulses.length;
+            
+            for (const pulse of trace.pulses) {
+                const canonical = Crypto.canonicalize(pulse);
+                const hash = Crypto.hash(canonical);
+                const isVerified = hash === pulse.canonicalHash && 
+                                  Crypto.verify(pulse.author, canonical, pulse.signature);
+                
+                if (isVerified) {
+                    verified++;
+                } else {
+                    invalid++;
+                }
+            }
+        }
+        
+        State.stats = {
+            traces: Object.keys(State.traces).length,
+            pulses: totalPulses,
+            verified,
+            invalid
+        };
+        
+        document.getElementById('stat-traces').textContent = State.stats.traces;
+        document.getElementById('stat-pulses').textContent = State.stats.pulses;
+        document.getElementById('stat-verified').textContent = State.stats.verified;
+        document.getElementById('stat-invalid').textContent = State.stats.invalid;
+    },
+    
+    initCytoscape() {
+        State.cy = cytoscape({
+            container: document.getElementById('cy'),
+            style: [
+                {
+                    selector: 'node',
+                    style: {
+                        'background-color': 'data(color)',
+                        'label': 'data(label)',
+                        'color': '#fff',
+                        'text-valign': 'center',
+                        'text-halign': 'center',
+                        'font-size': '10px',
+                        'width': 70,
+                        'height': 70,
+                        'border-width': 3,
+                        'border-color': '#10b981',
+                        'text-wrap': 'wrap',
+                        'text-max-width': '60px'
+                    }
+                },
+                {
+                    selector: 'edge',
+                    style: {
+                        'width': 2,
+                        'line-color': '#667eea',
+                        'target-arrow-color': '#667eea',
+                        'target-arrow-shape': 'triangle',
+                        'curve-style': 'bezier',
+                        'arrow-scale': 1.5
+                    }
+                }
+            ],
+            layout: { name: 'breadthfirst', directed: true, padding: 10, spacingFactor: 1.5 }
+        });
+        
+        State.cy.on('tap', 'node', (evt) => {
+            const pulseId = evt.target.id();
+            this.showPulseDetails(pulseId);
+        });
+    },
+    
+    renderGraph() {
+        if (!State.currentTraceId || !State.cy) return;
+        
+        const trace = State.traces[State.currentTraceId];
+        if (!trace) return;
+        
+        const elements = [];
+        
+        trace.pulses.forEach(pulse => {
+            const canonical = Crypto.canonicalize(pulse);
+            const hash = Crypto.hash(canonical);
+            const isVerified = hash === pulse.canonicalHash && 
+                              Crypto.verify(pulse.author, canonical, pulse.signature);
+            
+            if (!isVerified) return;
+            
+            elements.push({
+                data: {
+                    id: pulse.id,
+                    label: `${pulse.type}\n${pulse.payload.content.substring(0, 20)}...\n✓ Verified`,
+                    color: this.getPulseColor(pulse.type)
+                }
+            });
+            
+            pulse.dependsOn.forEach(depId => {
+                elements.push({
+                    data: {
+                        id: `${depId}-${pulse.id}`,
+                        source: depId,
+                        target: pulse.id
+                    }
+                });
+            });
+        });
+        
+        State.cy.elements().remove();
+        State.cy.add(elements);
+        State.cy.layout({
+            name: 'breadthfirst',
+            directed: true,
+            padding: 10,
+            spacingFactor: 1.5
+        }).run();
+    },
+    
+    showPulseDetails(pulseId) {
+        const trace = State.traces[State.currentTraceId];
+        const pulse = trace.pulses.find(p => p.id === pulseId);
+        if (!pulse) return;
+        
+        const canonical = Crypto.canonicalize(pulse);
+        const hash = Crypto.hash(canonical);
+        const isVerified = hash === pulse.canonicalHash && 
+                          Crypto.verify(pulse.author, canonical, pulse.signature);
+        
+        const details = `
+Pulse ID: ${pulse.id}
+Type: ${pulse.type}
+Content: ${pulse.payload.content}
+Author: ${pulse.author.substring(0, 32)}...
+Timestamp: ${new Date(pulse.timestamp).toISOString()}
+Dependencies: ${pulse.dependsOn.length > 0 ? pulse.dependsOn.join(', ') : 'None'}
+Hash: ${pulse.canonicalHash.substring(0, 32)}...
+Signature: ${pulse.signature.substring(0, 32)}...
+Verified: ${isVerified ? '✓ Valid' : '✗ INVALID'}
+        `;
+        
+        alert(details);
+    },
+    
+    getPulseColor(type) {
+        const colors = {
+            FRAME: '#3b82f6',
+            CONTEXT: '#10b981',
+            ASSUMPTION: '#f59e0b',
+            INFERENCE: '#8b5cf6',
+            CHECK: '#06b6d4',
+            CONFLICT: '#ef4444',
+            DECISION: '#ec4899',
+            FINAL: '#14b8a6'
+        };
+        return colors[type] || '#666';
+    }
+};
+
+const UI = {
+    init() {
+        this.setupIdentityModal();
+        this.setupFileInput();
+    },
+    
+    setupIdentityModal() {
+        document.getElementById('identity-btn').addEventListener('click', () => {
+            document.getElementById('identity-modal').classList.add('active');
+            this.updateIdentityModal();
+        });
+        
+        document.getElementById('generate-did-btn').addEventListener('click', () => {
+            const name = document.getElementById('identity-name').value.trim() || 'Anonymous';
+            Identity.create(name);
+            this.updateIdentityModal();
+        });
+        
+        document.getElementById('export-identity-btn').addEventListener('click', () => {
+            Identity.export();
+        });
+    },
+    
+    updateIdentityModal() {
+        const createSection = document.getElementById('identity-create');
+        const infoSection = document.getElementById('identity-info');
+        
+        if (State.identity) {
+            createSection.classList.add('hidden');
+            infoSection.classList.remove('hidden');
+            document.getElementById('full-did').textContent = State.identity.did;
+            document.getElementById('public-key').textContent = State.identity.publicKey;
+            document.getElementById('private-key').textContent = State.identity.privateKey;
+        } else {
+            createSection.classList.remove('hidden');
+            infoSection.classList.add('hidden');
+        }
+    },
+    
+    setupFileInput() {
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                PCL.handleImport(file);
+                e.target.value = '';
+            }
+        });
+    },
+    
+    updateIdentityDisplay() {
+        if (State.identity) {
+            document.getElementById('did-short').textContent = State.identity.displayName;
+            document.getElementById('identity-did').textContent = State.identity.did;
+            document.getElementById('identity-pubkey').textContent = State.identity.publicKey.substring(0, 32) + '...';
+        } else {
+            document.getElementById('did-short').textContent = 'Create Identity';
+            document.getElementById('identity-did').textContent = 'Not created';
+            document.getElementById('identity-pubkey').textContent = '-';
+        }
+    },
+    
+    toast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    }
+};
+
+function init() {
+    console.log('🔒 Sovereign Cognitive Platform - Cryptographically Verified');
+    console.log('═══════════════════════════════════════════════════════════');
+    console.log('Every pulse is Ed25519 signed and verified.');
+    console.log('Invalid signatures are rejected at all entry points.');
+    console.log('═══════════════════════════════════════════════════════════');
+    
+    UI.init();
+    Identity.load();
+    PCL.init();
+    
+    console.log('✓ System initialized');
+    console.log(`Stats: ${State.stats.traces} traces, ${State.stats.pulses} pulses`);
+    console.log(`Verified: ${State.stats.verified}, Invalid: ${State.stats.invalid}`);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+} else {
+    init();
+}
+
+})();
+</script>
+</body>
+</html>
